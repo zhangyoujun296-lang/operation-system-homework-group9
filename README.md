@@ -1,88 +1,71 @@
+# Operating Systems Final Project — Group 9
 
-# Operating Systems Final Project — Example Repository
+**Topic 3:** Investigating Storage Behavior Through Disk I/O Trace Analysis  
+**Status:** Completed Group Project (MSR Cambridge Block I/O Traces)
 
-**Demonstration topic:** Investigating Operating System Behavior Through System Log Analysis  
-**Status:** Teaching example — **not** a completed student project.
-
-[View the report website](https://isackf.github.io/oseeb310-final-report-page/) · [Course source datasets](#real-dataset-for-the-final-project) · [Reproduce the example](#run-the-example)
+[View the report website](https://zhangyoujun296-lang.github.io/operation-system-homework-group9/) · [Dataset source](#dataset-source) · [Reproduce the analysis](#how-to-reproduce)
 
 ## Research motivation
 
-System logs record events from services and processes. Counts, repeated patterns, and bursts can provide evidence of activity, but an unusual event **does not automatically mean a confirmed failure**.
+Disk operations are orders of magnitude slower than main memory access, making storage I/O a critical factor in overall operating-system performance. Block-level I/O traces record read and write requests that pass through the OS Page Cache to the physical storage layer. Analyzing real-world server traces allows us to quantify workload differences and observe how OS mechanisms—such as page caching, write-back buffering, read-ahead prefetching, and I/O scheduling—shape storage latency.
 
-### Example research questions
+### Research questions
 
-1. Which services and event types appear most frequently during the observation period?
-2. Are warning/error events evenly distributed over time, or concentrated in specific periods?
-3. Do simple anomaly criteria identify time windows that merit manual inspection?
-
-> **Important:** This repository uses **synthetic, illustrative data** generated locally to demonstrate repository organization and reproducible analysis. These results are **not findings from Linux or OpenStack**. For the final project, students must use an independently selected, documented public dataset and produce their own research questions and interpretation.
+1. **Workload contrast across server roles:** How do read/write ratios, request size distributions, and weekly IOPS intensity differ across three distinct server volumes (`wdev_0`, `proj_3`, and `mds_0`)?
+2. **Tail latency & access locality:** How do OS write-back caching, request transfer size, and sequential versus scattered access patterns influence response time (Median vs. P95/P99)?
 
 ## Repository structure
 
-```text
-.
-├── README.md                    # Fast overview and reproduction guide
-├── requirements.txt            # Dependencies
-├── data/sample/                # Generated illustration only
-├── scripts/make_sample.py      # Reproducible synthetic-data generator
-├── src/analyze.py              # Reusable analysis and figure generation
-├── tests/test_analysis.py      # Basic unit tests
-├── docs/index.html             # Complete GitHub Pages report website
-├── docs/assets/style.css       # Responsive documentation styling
-├── docs/index.md               # Plain Markdown report alternative
-├── docs/figures/               # Five generated charts
-└── .github/workflows/check.yml # Test workflow
-```
+    .
+    ├── README.md                    # Project overview and reproduction guide
+    ├── requirements.txt             # Python package dependencies
+    ├── analysis_wdev0.ipynb         # Jupyter Notebook analyzing wdev_0 (workload, latency, locality)
+    ├── analysis_proj3_mds0.ipynb    # Jupyter Notebook comparing proj_3 and mds_0 workloads
+    └── docs/                        # GitHub Pages report website
+        ├── index.html               # Complete responsive technical report
+        ├── assets/style.css         # Report stylesheet
+        └── figures/                 # Eight generated charts (5 for wdev_0, 3 for proj_3 & mds_0)
 
-## Run the example
+## How to reproduce
 
-Python 3.10+ is recommended.
+Python 3.10+ is recommended. Raw `.csv.gz` trace files are omitted from this repository due to file size and can be downloaded from the official SNIA IOTTA archive.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate    # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt
-python scripts/make_sample.py
-python -m src.analyze --input data/sample/illustrative_logs.csv --output docs/figures
-python -m unittest discover -s tests -v
-```
+    git clone https://github.com/zhangyoujun296-lang/operation-system-homework-group9.git
+    cd operation-system-homework-group9
+    pip install -r requirements.txt
 
-The analysis creates five charts and `docs/figures/summary.json`. The output is deterministic for the fixed random seed.
+    # Place wdev_0.csv.gz, proj_3.csv.gz, and mds_0.csv.gz in your working directory, then run:
+    jupyter nbconvert --to notebook --execute analysis_wdev0.ipynb
+    jupyter nbconvert --to notebook --execute analysis_proj3_mds0.ipynb
 
 ## What the figures show
 
-| Figure | Analysis | OS interpretation to investigate |
-|---|---|---|
-| `01_events_by_service.png` | Event frequency by service | Service activity is not the same as service health |
-| `02_events_over_time.png` | Activity timeline | Possible workload changes or recording artifacts |
-| `03_severity_distribution.png` | Severity frequencies | A high warning count does not establish system failure |
-| `04_errors_over_time.png` | Error-event concentration | Bursts are candidates for investigation |
-| `05_hourly_anomaly_flags.png` | Explicit, simple anomaly heuristic | Threshold flags are not verified faults |
+Our report website (`docs/index.html`) organizes 8 charts into 5 comparative figures:
 
-## Real dataset for the final project
+| Report Section | Figure Files | Analysis | OS Interpretation |
+|---|---|---|---|
+| **Figure 01** | `fig1_read_write_counts.png`<br>`mate_fig1_rw.jpg` | Read vs. write distribution across `wdev_0`, `proj_3`, and `mds_0` | Server roles drive workload profiles; OS Page Cache absorbs hot reads in RAM |
+| **Figure 02** | `fig2_request_size_hist.png`<br>`mate_fig2_size.jpg` | Request size distributions in KB (linear & log scale) | 4 KB peaks match OS virtual memory pages; 64 KB peaks reflect read-ahead prefetching |
+| **Figure 03** | `fig3_io_timeseries.png`<br>`mate_fig3_iops.jpg` | Hourly I/O intensity over 7 days (168 hours) | Steady write baselines vs. bursty cold-read spikes during batch scans or backups |
+| **Figure 04** | `fig4_latency_analysis.png` | Response time by operation type and size (`wdev_0`) | Write-back caching lowers Write P95 (0.30 ms) vs. Read P95 (3.95 ms); larger blocks take longer |
+| **Figure 05** | `fig5_access_pattern.png` | Sequential vs. scattered access patterns (`wdev_0`) | Concurrent I/O interleaving and OS read-ahead make >97% of disk-layer requests scattered |
 
-Use an independently selected subset of **[Loghub Linux](https://github.com/logpai/loghub/tree/master/Linux)** or **[Loghub OpenStack](https://github.com/logpai/loghub/tree/master/OpenStack)**. Document the exact source URL, version, time span, chosen subset, field extraction assumptions, and any labels. **The included CSV loader is for the illustrative sample**, not a universal raw Loghub parser. The parser must be adapted to the chosen dataset's format and verified on real examples.
+## Dataset source
 
-Never commit credentials, sensitive system records, private user information, or large raw archives. Cite and link to the authoritative dataset rather than redistributing data.
+* **Dataset:** [MSR Cambridge Block I/O Traces](http://iotta.snia.org/traces/block-io) (SNIA IOTTA Repository / USENIX FAST '08, D. Narayanan et al.)
+* **Selected Volumes (168 hours / 7 days each):**
+  * `wdev_0` — Web / Development server (1,143,261 requests; 20.1% Read, 79.9% Write)
+  * `proj_3` — Project data server (94.8% Read, 5.2% Write)
+  * `mds_0` — Media / Metadata server (11.9% Read, 88.1% Write)
+* **Fields:** `Timestamp` (100-ns Windows Filetime), `Hostname`, `DiskNumber`, `Type` (Read/Write), `Offset` (bytes), `Size` (bytes), and `ResponseTime` (100-ns intervals, converted to ms).
 
-## Final project checklist
+## Team contributions (Group 9)
 
-- [ ] At least **two testable research questions**
-- [ ] At least **three analyses/comparisons**
-- [ ] At least **five informative figures or tables**, with units and captions
-- [ ] Dataset source, scope, preprocessing and fields documented
-- [ ] Findings connected to operating-systems concepts and limitations
-- [ ] Reproducible scripts, dependencies, and run instructions
-- [ ] Website report, code repository, and group presentation
-- [ ] Individual contributions identified
+Completed collaboratively by Group 9:
 
-Open `docs/index.html` for a **complete, responsive technical report website** with a sidebar, research questions, dataset profile, methods, five figures with interpretations, discussion, learning outcomes, references and reproducibility. `docs/index.md` remains as a plain Markdown alternative. A repository README should make the project easy to navigate, not duplicate the entire report.
-
-## Publishing on GitHub Pages
-
-GitHub Pages can publish the included static HTML website without any website generator: in **Settings → Pages**, select **Deploy from a branch**, branch `main`, folder `/docs`. After publishing, link your public page from the repository description/README. Verify the actual deployment URL in GitHub Settings; it is not generated by this ZIP file.
-
-## Academic integrity
-
-AI tools may assist with coding and writing, but each team must verify its results, explain its own code, and independently defend its interpretations. Copying this demonstration as a final submission does not satisfy the project requirements.
+* 1141710
+* 1141625
+* 1120748
+* 1120459
+* 1120723
+* 1120353
