@@ -257,7 +257,20 @@
             </div>
             <p class="caption">Over 168 hours, <code>wdev_0</code> and <code>mds_0</code> share the same signature: steady background writes with reads near zero most of the time (served by RAM cache), interrupted only by sharp spikes during scheduled backups or cold-data scans. In contrast, <code>proj_3</code> exhibits repeated read bursts (~30 to ~80 IOPS) with almost zero write traffic.</p>
           </article>
-
+			<!-- Answer to RQ 01 -->
+			<div style="margin: 24px 0 32px; padding: 20px 24px; background: #f8faf9; border: 1px solid #d5dedb; border-left: 4px solid #2f6f68; border-radius: 10px; line-height: 1.65;">
+			  <div style="font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2f6f68; margin-bottom: 6px;">
+				Direct Answer — RQ 01
+			  </div>
+			  <div style="margin: 0 0 10px; font-size: 1.05rem; font-weight: 700; color: #1f2933;">
+				How do workloads differ across wdev_0, proj_3, and mds_0?
+			  </div>
+			  <ul style="margin: 0; padding-left: 20px; color: #334155;">
+				<li><strong>Read/Write Ratio (Figure 1):</strong> Server role drives workload direction. proj_3 (project data) is <strong>94.8% Read / 5.2% Write</strong>, whereas wdev_0 (<strong>79.9% Write</strong>) and mds_0 (<strong>88.1% Write</strong>) are write-dominated due to continuous logs, builds, and metadata updates.</li>
+				<li><strong>Request Size (Figure 2):</strong> All three volumes share a dominant peak at <strong>4 KB</strong> (and 8 KB in mds_0), matching the standard OS page/block size, plus a secondary peak at <strong>64 KB</strong> driven by OS read-ahead prefetching and multi-block merging.</li>
+				<li><strong>Hourly IOPS Pattern (Figure 3):</strong> wdev_0 and mds_0 maintain steady background writes with reads near zero most of the week (hot reads absorbed by the OS Page Cache), interrupted only by cold-read or backup spikes. In contrast, proj_3 shows repeated read bursts up to <strong>~80 IOPS</strong> with minimal write traffic.</li>
+			  </ul>
+			</div>
           <!-- FIGURE 04: Latency Analysis (wdev_0) -->
           <article class="figure-card" id="figure-04">
             <div class="figure-top">
@@ -271,7 +284,44 @@
             <p class="caption"><strong>Left (Fig. 4a):</strong> Median latency is similar for reads (0.114 ms) and writes (0.133 ms). However, Read P95 (<strong>3.95 ms</strong>) is 13x slower than Write P95 (<strong>0.30 ms</strong>) because OS write-back cache buffers writes in RAM, while cache-miss reads wait for physical disk seeks. <strong>Right (Fig. 4b):</strong> P95 latency rises steadily with request size, from 0.3 ms (&le;4 KB) to 15.3 ms (&gt;256 KB).</p>
             <a class="text-link" href="figures/fig4_latency_analysis.png" target="_blank">View full-size figure ↗</a>
           </article>
-
+			<!-- Summary Table for Figure 4a (wdev_0) -->
+		<div style="margin: 16px 0 28px; padding: 16px 20px; background: #ffffff; border: 1px solid #d5dedb; border-radius: 10px;">
+		  <div style="font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #2f6f68; margin-bottom: 10px;">
+			Exact Latency Summary — wdev_0 (Figure 4a hides outliers above 0.30 ms)
+		  </div>
+		  <div style="overflow-x: auto;">
+			<table style="width: 100%; border-collapse: collapse; font-size: 0.92rem; color: #334155;">
+			  <thead>
+				<tr style="border-bottom: 2px solid #d5dedb; text-align: right; background: #f8faf9;">
+				  <th style="padding: 8px 12px; text-align: left;">Type</th>
+				  <th style="padding: 8px 12px;">Count (Share)</th>
+				  <th style="padding: 8px 12px;">Median (ms)</th>
+				  <th style="padding: 8px 12px;">P95 (ms)</th>
+				  <th style="padding: 8px 12px;">P99 (ms)</th>
+				</tr>
+			  </thead>
+			  <tbody>
+				<tr style="border-bottom: 1px solid #e6ecea; text-align: right;">
+				  <td style="padding: 8px 12px; text-align: left; font-weight: 700;">Read</td>
+				  <td style="padding: 8px 12px;">229,529 (20.1%)</td>
+				  <td style="padding: 8px 12px;">0.114</td>
+				  <td style="padding: 8px 12px; font-weight: 700; color: #b42318;">3.95</td>
+				  <td style="padding: 8px 12px;">9.26</td>
+				</tr>
+				<tr style="text-align: right;">
+				  <td style="padding: 8px 12px; text-align: left; font-weight: 700;">Write</td>
+				  <td style="padding: 8px 12px;">913,732 (79.9%)</td>
+				  <td style="padding: 8px 12px;">0.133</td>
+				  <td style="padding: 8px 12px; font-weight: 700; color: #2f6f68;">0.30</td>
+				  <td style="padding: 8px 12px;">7.21</td>
+				</tr>
+			  </tbody>
+			</table>
+		  </div>
+		  <div style="margin-top: 8px; font-size: 0.85rem; color: #64748b;">
+			Read P95 / Write P95 = <strong>13.2×</strong> (3.95 ms vs. 0.30 ms). At P99, writes also jump sharply to 7.21 ms during occasional cache flushes.
+		  </div>
+		</div>
           <!-- FIGURE 05: Access Locality (wdev_0) -->
           <article class="figure-card" id="figure-05">
             <div class="figure-top">
@@ -285,9 +335,24 @@
             <p class="caption"><strong>Left (Fig. 5a):</strong> Over 97% of block requests are Scattered because concurrent apps interleave I/O streams and OS read-ahead satisfies sequential reads in memory. <strong>Right (Fig. 5b):</strong> Sequential access has a slightly faster median (0.115 ms vs. 0.128 ms) but higher P95 (7.65 ms vs. 0.70 ms) due to large sequential transfers and forced cache flushes.</p>
             <a class="text-link" href="figures/fig5_access_pattern.png" target="_blank">View full-size figure ↗</a>
           </article>
+		  
+		  <!-- Answer to RQ 02 -->
+		<div style="margin: 24px 0 32px; padding: 20px 24px; background: #f8faf9; border: 1px solid #d5dedb; border-left: 4px solid #2f6f68; border-radius: 10px; line-height: 1.65;">
+		  <div style="font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2f6f68; margin-bottom: 6px;">
+			Direct Answer — RQ 02 (wdev_0)
+		  </div>
+		  <div style="margin: 0 0 10px; font-size: 1.05rem; font-weight: 700; color: #1f2933;">
+			How do write-back caching, request size, and access pattern affect response time?
+		  </div>
+		  <ul style="margin: 0; padding-left: 20px; color: #334155;">
+			<li><strong>OS Write-Back Caching (Figure 4a + table):</strong> Median latency is nearly identical for reads (<strong>0.114 ms</strong>) and writes (<strong>0.133 ms</strong>). At P95, however, reads (<strong>3.95 ms</strong>) are <strong>13.2×</strong> slower than writes (<strong>0.30 ms</strong>) because write-back caching buffers writes in RAM while cache-miss reads wait for physical disk seeks. At P99, writes spike to <strong>7.21 ms</strong> (vs. <strong>9.26 ms</strong> for reads), reflecting occasional forced cache flushes.</li>
+			<li><strong>Request Size (Figure 4b):</strong> Tail latency grows steadily with transfer size. P95 latency rises from <strong>0.3 ms</strong> (&le;4 KB) to roughly <strong>8 ms</strong> (16–64 KB) and peaks at <strong>15.3 ms</strong> (&gt;256 KB), reflecting higher disk transfer time for larger blocks.</li>
+			<li><strong>Sequential vs. Scattered Access (Figure 5):</strong> Over 97% of block requests are scattered (<strong>97.37%</strong> of reads, <strong>98.06%</strong> of writes) due to concurrent application I/O and in-memory read-ahead. Sequential access shows a slightly faster median (<strong>0.115 ms</strong> vs. <strong>0.128 ms</strong>) but a much higher P95 tail delay (<strong>7.65 ms</strong> vs. <strong>0.70 ms</strong>) caused by large sequential transfers and forced cache flushes.</li>
+		  </ul>
+		</div>
         </div>
       </section>
-
+		
       <!-- 06 DISCUSSION -->
       <section class="report-section" id="discussion">
         <div class="section-kicker">05 / DISCUSSION</div>
